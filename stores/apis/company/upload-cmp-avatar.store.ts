@@ -9,7 +9,7 @@ type TUploadCompanyAvatarResponse = {
 type TUploadCompanyAvatarState = TUploadCompanyAvatarResponse & {
   loading: boolean;
   error: string | null;
-  uploadAvatar: (employeeID: string, avatar: File) => Promise<void>;
+  uploadAvatar: (companyID: string, avatar: File) => Promise<void>;
 };
 
 export const useUploadCompanyAvatarStore = create<TUploadCompanyAvatarState>(
