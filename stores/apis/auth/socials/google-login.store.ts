@@ -2,7 +2,7 @@ import { setCookie, deleteCookie } from "cookies-next";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { useGetCurrentUserStore } from "../../users/get-current-user.store";
-import { API_AUTH_SOCIAL_FACEBOOK_URL } from "@/utils/constants/apis/auth_url";
+import { API_AUTH_SOCIAL_GOOGLE_URL } from "@/utils/constants/apis/auth_url";
 import { TUserRole } from "@/utils/types/role.type";
 
 export type TGoogleLoginResponse = {
@@ -30,7 +30,7 @@ export type TGoogleLoginState = TGoogleLoginResponse & {
 };
 
 const FRONTEND_ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
-const BACKEND_ORIGIN = API_AUTH_SOCIAL_FACEBOOK_URL.split("/social")[0];
+const BACKEND_ORIGIN = API_AUTH_SOCIAL_GOOGLE_URL.split("/social")[0];
 
 // ✅ PATCHED: Always update store, only persist/token if accessToken exists
 const FINISH_LOGIN = (data: TGoogleLoginResponse, rememberMe: boolean) => {
@@ -90,7 +90,7 @@ export const useGoogleLoginStore = create<TGoogleLoginState>((set) => ({
   googleLogin: (rememberMe: boolean, usePopup: boolean = true) => {
     set({ loading: true, error: null, rememberMe });
 
-    const url = API_AUTH_SOCIAL_FACEBOOK_URL;
+    const url = API_AUTH_SOCIAL_GOOGLE_URL;
 
     if (!usePopup) {
       window.location.href = url;
