@@ -1,381 +1,3 @@
-// 'use client';
-
-// import ChatMessages from '@/components/message/message-bubble';
-// import ChatHeader from '@/components/message/message-header';
-// import ChatInput from '@/components/message/message-input';
-// import ChatSidebar from '@/components/message/message-sidebar';
-// import { IMessage, IChatPreview } from '@/components/message/props';
-// import { useSearchParams } from 'next/navigation';
-// import { useEffect, useState } from 'react';
-// import {
-//   getFirestore,
-//   doc,
-//   collection,
-//   query,
-//   orderBy,
-//   onSnapshot,
-//   addDoc,
-//   serverTimestamp,
-//   getDoc,
-//   where,
-//   getDocs,
-//   QuerySnapshot,
-//   DocumentData,
-// } from 'firebase/firestore';
-// import { useGetCurrentUserStore } from '@/stores/apis/users/get-current-user.store';
-
-// const MessagePage = () => {
-//   const db = getFirestore();
-//   const searchParams = useSearchParams();
-//   const chatId = searchParams.get('chatId');
-//   const currentUser = useGetCurrentUserStore((state) => state.user);
-
-//   const [isSidebarOpen, setSidebarOpen] = useState(true);
-//   const [messages, setMessages] = useState<IMessage[]>([]);
-//   const [chats, setChats] = useState<IChatPreview[]>([]);
-//   const [activeChat, setActiveChat] = useState<IChatPreview | null>(null);
-//   const [isLoading, setIsLoading] = useState(true);
-
-//   const toggleSidebar = () => setSidebarOpen(!isSidebarOpen);
-
-//   // 🧠 Get actual Firebase ID (employee or company)
-//   const getCurrentUserId = () => {
-//     if (!currentUser) return '';
-//     return currentUser.role === 'employee'
-//       ? currentUser.employee?.id
-//       : currentUser.company?.id;
-//   };
-
-//   // 🧠 Get display name from user doc
-//   const getUserDisplayName = async (userId: string): Promise<string> => {
-//     try {
-//       const userDoc = await getDoc(doc(db, 'users', userId));
-//       const userData = userDoc.data();
-  
-//       if (!userData || !userData.role) return 'Unknown';
-  
-//       if (userData.role === 'employee' && userData.employeeId) {
-//         const empDoc = await getDoc(doc(db, 'employees', userData.employeeId));
-//         const empData = empDoc.data();
-//         return empData?.username || 'Employee';
-//       }
-  
-//       if (userData.role === 'company' && userData.companyId) {
-//         const compDoc = await getDoc(doc(db, 'companies', userData.companyId));
-//         const compData = compDoc.data();
-//         return compData?.name || 'Company';
-//       }
-  
-//       return 'Unknown';
-//     } catch (error) {
-//       console.error('Failed to get display name:', error);
-//       return 'Unknown';
-//     }
-//   };
-
-//   // 🔁 Load chat list for sidebar
-//   useEffect(() => {
-//     const uid = getCurrentUserId();
-//     if (!uid) return;
-
-//     const q = query(collection(db, 'chats'), where('participants', 'array-contains', uid));
-
-//     const unsubscribe = onSnapshot(q, async (snapshot: QuerySnapshot<DocumentData>) => {
-//       const chatPreviews: IChatPreview[] = await Promise.all(
-//         snapshot.docs.map(async (docSnap) => {
-//           const data = docSnap.data();
-//           const otherUserId = data.participants.find((id: string) => id !== uid);
-//           const displayName = await getUserDisplayName(otherUserId);
-
-//           const messagesRef = collection(db, 'chats', docSnap.id, 'messages');
-//           const messagesSnap = await getDocs(query(messagesRef, orderBy('timestamp', 'desc')));
-//           const lastMessage = messagesSnap.docs[0]?.data();
-
-//           return {
-//             id: docSnap.id,
-//             name: displayName,
-//             avatar: '/avatars/default.png',
-//             preview: lastMessage?.content || '',
-//             time: lastMessage?.timestamp?.toDate()?.toLocaleTimeString() || '',
-//           };
-//         })
-//       );
-//       setChats(chatPreviews);
-//     });
-
-//     return () => unsubscribe();
-//   }, [currentUser]);
-
-//   // 📩 Load messages for selected chat
-//   useEffect(() => {
-//     const uid = getCurrentUserId();
-//     if (!chatId || !uid) return;
-
-//     const chatRef = doc(db, 'chats', chatId);
-//     getDoc(chatRef).then((snapshot) => {
-//       const chatData = snapshot.data();
-//       if (chatData) {
-//         const participantId = chatData.participants.find((id: string) => id !== uid);
-//         getUserDisplayName(participantId).then((displayName) => {
-//           setActiveChat({
-//             id: chatId,
-//             name: displayName,
-//             avatar: '/avatars/default.png',
-//             preview: '',
-//             time: '',
-//           });
-//         });
-//       }
-//     });
-
-//     const messagesRef = collection(db, 'chats', chatId, 'messages');
-//     const q = query(messagesRef, orderBy('timestamp'));
-
-//     const unsubscribeMessages = onSnapshot(q, (snapshot) => {
-//       const loadedMessages = snapshot.docs.map((doc) => {
-//         const data = doc.data();
-//         return {
-//           ...(data as IMessage),
-//           isMe: data.senderId === uid,
-//         };
-//       });
-//       setMessages(loadedMessages);
-//       setIsLoading(false);
-//     });
-
-//     return () => {
-//       unsubscribeMessages();
-//     };
-//   }, [chatId, currentUser]);
-
-//   // 📨 Send new message
-//   const handleSendMessage = async (text: string) => {
-//     const uid = getCurrentUserId();
-//     if (!text.trim() || !chatId || !uid) return;
-
-//     const message: Omit<IMessage, 'id'> = {
-//       senderId: uid,
-//       content: text.trim(),
-//       timestamp: serverTimestamp() as any,
-//       isRead: false,
-//     };
-
-//     await addDoc(collection(db, 'chats', chatId, 'messages'), message);
-//   };
-
-//   if (isLoading) {
-//     return <div className="h-full flex items-center justify-center">Loading...</div>;
-//   }
-
-//   return (
-//     <div className="w-full h-full flex bg-background border-border message-xs:flex-col message-xs:[&>div]:w-full">
-//       <ChatSidebar
-//         chats={chats}
-//         activeChat={activeChat}
-//         isOpen={isSidebarOpen}
-//         onChatSelect={(chat) => window.location.href = `/message?chatId=${chat.id}`}
-//       />
-
-//       {activeChat ? (
-//         <div className="flex-1 flex flex-col">
-//           <ChatHeader
-//             chat={activeChat}
-//             isSidebarOpen={isSidebarOpen}
-//             onToggleSidebar={toggleSidebar}
-//           />
-//           <ChatMessages messages={messages} activeChat={activeChat} />
-//           <ChatInput onSendMessage={handleSendMessage} />
-//         </div>
-//       ) : (
-//         <div className="flex-1 flex items-center justify-center">
-//           <div className="text-center">
-//             <h2 className="text-xl font-medium">No conversation selected</h2>
-//             <p className="text-muted-foreground mt-2">
-//               Please go back and select a match.
-//             </p>
-//           </div>
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default MessagePage;
-
-// 'use client';
-
-// import ChatMessages from '@/components/message/message-bubble';
-// import ChatHeader from '@/components/message/message-header';
-// import ChatInput from '@/components/message/message-input';
-// import ChatSidebar from '@/components/message/message-sidebar';
-// import { IMessage, IChatPreview } from '@/components/message/props';
-// import { useSearchParams } from 'next/navigation';
-// import { useEffect, useState } from 'react';
-// import {
-//   getFirestore,
-//   doc,
-//   collection,
-//   query,
-//   orderBy,
-//   onSnapshot,
-//   addDoc,
-//   serverTimestamp,
-//   getDoc,
-//   where,
-//   getDocs,
-//   QuerySnapshot,
-//   DocumentData,
-// } from 'firebase/firestore';
-// import { useGetCurrentUserStore } from '@/stores/apis/users/get-current-user.store';
-// import { useGetOneEmployeeStore } from '@/stores/apis/employee/get-one-emp.store';
-// import { getUnifiedAccessToken } from '@/utils/auth/get-access-token';
-// import { useGetOneCompanyStore } from '@/stores/apis/company/get-one-cmp.store';
-
-// const MessagePage = () => {
-//   const db = getFirestore();
-//   const searchParams = useSearchParams();
-//   const chatId = searchParams.get('chatId');
-//   const currentUser = useGetCurrentUserStore((state) => state.user);
-//   
-//   const { employeeData, queryOneEmployee } = useGetOneEmployeeStore();
-//   const { companyData, queryOneCompany } = useGetOneCompanyStore();
-
-//   const [isSidebarOpen, setSidebarOpen] = useState(true);
-//   const [messages, setMessages] = useState<IMessage[]>([]);
-//   const [chats, setChats] = useState<IChatPreview[]>([]);
-//   const [activeChat, setActiveChat] = useState<IChatPreview | null>(null);
-//   const [isLoading, setIsLoading] = useState(true);
-
-//   const toggleSidebar = () => setSidebarOpen(!isSidebarOpen);
-
-//   useEffect(() => {
-//     if (!currentUser) return;
-
-//     const q = query(
-//       collection(db, 'chats'),
-//       where('participants', 'array-contains', currentUser.id)
-//     );
-
-//     const unsubscribe = onSnapshot(q, async (snapshot: QuerySnapshot<DocumentData>) => {
-//       const chatPreviews: IChatPreview[] = await Promise.all(
-//         snapshot.docs.map(async (docSnap) => {
-//           const data = docSnap.data();
-//           const otherUserId = data.participants.find((id: string) => id !== currentUser.id);
-//           await queryOneEmployee(otherUserId, accessToken);
-//           const messagesRef = collection(db, 'chats', docSnap.id, 'messages');
-//           const messagesSnap = await getDocs(query(messagesRef, orderBy('timestamp', 'desc')));
-//           const lastMessage = messagesSnap.docs[0]?.data();
-
-//           return {
-//             id: docSnap.id,
-//             name: employeeData?.username ?? "",
-//             avatar:employeeData?.avatar ?? "",
-//             preview: lastMessage?.content || '',
-//             time: lastMessage?.timestamp?.toDate()?.toLocaleTimeString() || '',
-//           };
-//         })
-//       );
-//       setChats(chatPreviews);
-//     });
-
-//     return () => unsubscribe();
-//   }, [currentUser]);
-
-//   useEffect(() => {
-//     if (!chatId || !currentUser) return;
-
-//     const chatRef = doc(db, 'chats', chatId);
-//     getDoc(chatRef).then((snapshot) => {
-//       const chatData = snapshot.data();     
-//       if (chatData) {
-//         const participantId = chatData.participants.find((id: string) => id !== currentUser.id);
-//         queryOneEmployee(participantId, accessToken);
-//         setActiveChat({
-//           id: chatId,
-//           name: employeeData?.username ?? "",
-//           avatar:employeeData?.avatar ?? "",
-//           preview: '',
-//           time: '',
-//         });
-//       }
-//     });
-
-//     const messagesRef = collection(db, 'chats', chatId, 'messages');
-//     const q = query(messagesRef, orderBy('timestamp'));
-
-//     const unsubscribeMessages = onSnapshot(q, (snapshot) => {
-//       const loadedMessages = snapshot.docs.map((doc) => ({
-//         ...(doc.data() as IMessage),
-//         isMe: doc.data().senderId === currentUser.id,
-//       }));
-//       setMessages(loadedMessages);
-//       setIsLoading(false);
-//     });
-
-//     return () => {
-//       unsubscribeMessages();
-//     };
-//   }, [chatId, currentUser]);
-
-//   const handleSendMessage = async (text: string) => {
-//     if (!text.trim() || !chatId || !currentUser) return;
-
-//     const message: Omit<IMessage, 'id'> = {
-//       senderId: currentUser.id,
-//       content: text.trim(),
-//       timestamp: serverTimestamp() as any,
-//       isRead: false,
-//     };
-
-//     await addDoc(collection(db, 'chats', chatId, 'messages'), message);
-//   };
-
-//   if (isLoading) {
-//     return <div className="h-full flex items-center justify-center">Loading...</div>;
-//   }
-
-//   return (
-//     <div className="w-full h-full flex bg-background border-border message-xs:flex-col message-xs:[&>div]:w-full">
-//       <ChatSidebar 
-//         chats={chats}
-//         activeChat={activeChat}
-//         isOpen={isSidebarOpen}
-//         onChatSelect={(chat) => window.location.href = `/message?chatId=${chat.id}`}
-//       />
-
-//       {activeChat ? (
-//         <div className="flex-1 flex flex-col">
-//           <ChatHeader 
-//             chat={activeChat}
-//             isSidebarOpen={isSidebarOpen}
-//             onToggleSidebar={toggleSidebar}
-//           />
-
-//           <ChatMessages 
-//             messages={messages}
-//             activeChat={activeChat}
-//           />
-
-//           <ChatInput 
-//             onSendMessage={handleSendMessage}
-//           />
-//         </div>
-//       ) : (
-//         <div className="flex-1 flex items-center justify-center">
-//           <div className="text-center">
-//             <h2 className="text-xl font-medium">No conversation selected</h2>
-//             <p className="text-muted-foreground mt-2">Please go back and select a match.</p>
-//           </div>
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default MessagePage;
-
-// MessagePage.tsx (Complete & Updated)
-
 'use client';
 
 import ChatMessages from '@/components/message/message-bubble';
@@ -392,27 +14,34 @@ import {
   orderBy,
   onSnapshot,
   addDoc,
+  serverTimestamp,
   getDoc,
   where,
   getDocs,
+  updateDoc,
 } from 'firebase/firestore';
 import { chatDatabase } from '@/utils/firebase/firebase';
 import { useGetCurrentUserStore } from '@/stores/apis/users/get-current-user.store';
+import { useToast } from '@/hooks/use-toast';
+import { ClipLoader } from 'react-spinners';
 
 const MessagePage = () => {
-
   const searchParams = useSearchParams();
   const chatId = searchParams.get('chatId');
   const currentUser = useGetCurrentUserStore((state) => state.user);
+  const { toast } = useToast();
 
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [messages, setMessages] = useState<IMessage[]>([]);
   const [chats, setChats] = useState<IChatPreview[]>([]);
   const [activeChat, setActiveChat] = useState<IChatPreview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   const toggleSidebar = () => setSidebarOpen(!isSidebarOpen);
 
+  // Get current user's chat ID (employee or company ID)
   const getCurrentUserId = (): string => {
     if (!currentUser) return '';
     return currentUser.role === 'employee'
@@ -420,99 +49,203 @@ const MessagePage = () => {
       : (currentUser.company?.id ?? '');
   };
 
-  // Load chat sidebar
+  // Load chat sidebar with error handling
   useEffect(() => {
     const uid = getCurrentUserId();
-    if (!uid) return;
+    if (!uid) {
+      setIsLoading(false);
+      return;
+    }
 
-    const q = query(
-      collection(chatDatabase, 'chats'),
-      where('participants', 'array-contains', uid)
-    );
-
-    const unsubscribe = onSnapshot(q, async (snapshot) => {
-      const previews: IChatPreview[] = await Promise.all(
-        snapshot.docs.map(async (docSnap) => {
-          const data = docSnap.data();
-          const otherUserId = data.participants.find((id: string) => id !== uid);
-          const profile = data.participantProfiles?.[otherUserId];
-
-          const messagesRef = collection(chatDatabase, 'chats', docSnap.id, 'messages');
-          const messagesSnap = await getDocs(query(messagesRef, orderBy('timestamp', 'desc')));
-          const lastMessage = messagesSnap.docs[0]?.data();
-
-          return {
-            id: docSnap.id,
-            name: profile?.name ?? 'Unknown',
-            avatar: profile?.profile ?? '/avatars/default.png',
-            preview: lastMessage?.content || '',
-            time: lastMessage?.timestamp?.toDate()?.toLocaleTimeString() || '',
-          };
-        })
+    try {
+      const q = query(
+        collection(chatDatabase, 'chats'),
+        where('participants', 'array-contains', uid)
       );
 
-      setChats(previews.filter(Boolean));
-    });
+      const unsubscribe = onSnapshot(
+        q,
+        async (snapshot) => {
+          try {
+            const previews: IChatPreview[] = await Promise.all(
+              snapshot.docs.map(async (docSnap) => {
+                const data = docSnap.data();
+                const otherUserId = data.participants.find((id: string) => id !== uid);
+                const profile = data.participantProfiles?.[otherUserId];
 
-    return () => unsubscribe();
-  }, [currentUser, getCurrentUserId]);
+                // Get last message
+                const messagesRef = collection(chatDatabase, 'chats', docSnap.id, 'messages');
+                const messagesSnap = await getDocs(
+                  query(messagesRef, orderBy('timestamp', 'desc'))
+                );
+                const lastMessage = messagesSnap.docs[0]?.data();
 
-  // Load messages for selected chat
+                return {
+                  id: docSnap.id,
+                  name: profile?.name ?? 'Unknown User',
+                  avatar: profile?.profile ?? '/avatars/default.png',
+                  preview: lastMessage?.content || 'No messages yet',
+                  time: lastMessage?.timestamp?.toDate?.()?.toLocaleTimeString() || '',
+                  isRead: lastMessage?.isRead ?? true,
+                };
+              })
+            );
+
+            setChats(previews.filter(Boolean));
+            setIsLoading(false);
+          } catch (error) {
+            console.error('Error loading chat previews:', error);
+            toast({
+              variant: 'destructive',
+              title: 'Error',
+              description: 'Failed to load chats. Please try again.',
+            });
+            setIsLoading(false);
+          }
+        },
+        (error) => {
+          console.error('Error in chat snapshot listener:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Connection Error',
+            description: 'Lost connection to chat service.',
+          });
+          setIsLoading(false);
+        }
+      );
+
+      return () => unsubscribe();
+    } catch (error) {
+      console.error('Error setting up chat listener:', error);
+      setIsLoading(false);
+    }
+  }, [currentUser, toast]);
+
+  // Load messages for selected chat with error handling
   useEffect(() => {
     const uid = getCurrentUserId();
-    if (!chatId || !uid) return;
+    if (!chatId || !uid) {
+      setIsLoadingMessages(false);
+      return;
+    }
 
-    const chatRef = doc(chatDatabase, 'chats', chatId);
-    getDoc(chatRef).then((snapshot) => {
-      const data = snapshot.data();
-      if (data) {
-        const participantId = data.participants.find((id: string) => id !== uid);
-        const profile = data.participantProfiles?.[participantId];
+    setIsLoadingMessages(true);
 
-        setActiveChat({
-          id: chatId,
-          name: profile?.name ?? 'Unknown',
-          avatar: profile?.profile ?? '/avatars/default.png',
-          preview: '',
-          time: '',
+    try {
+      // Load chat info and set active chat
+      const chatRef = doc(chatDatabase, 'chats', chatId);
+      getDoc(chatRef)
+        .then((snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            const participantId = data.participants.find((id: string) => id !== uid);
+            const profile = data.participantProfiles?.[participantId];
+
+            setActiveChat({
+              id: chatId,
+              name: profile?.name ?? 'Unknown User',
+              avatar: profile?.profile ?? '/avatars/default.png',
+              preview: '',
+              time: '',
+            });
+          } else {
+            toast({
+              variant: 'destructive',
+              title: 'Chat Not Found',
+              description: 'The requested chat does not exist.',
+            });
+          }
+        })
+        .catch((error) => {
+          console.error('Error loading chat info:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to load chat information.',
+          });
         });
-      }
-    });
 
-    const messagesRef = collection(chatDatabase, 'chats', chatId, 'messages');
-    const q = query(messagesRef, orderBy('timestamp'));
+      // Listen to messages
+      const messagesRef = collection(chatDatabase, 'chats', chatId, 'messages');
+      const q = query(messagesRef, orderBy('timestamp'));
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const loaded = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        return {
-          ...(data as IMessage),
-          isMe: data.senderId === uid,
-        };
-      });
-      setMessages(loaded);
-      setIsLoading(false);
-    });
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const loaded = snapshot.docs.map((doc) => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              ...(data as Omit<IMessage, 'id'>),
+              isMe: data.senderId === uid,
+              timestamp: data.timestamp?.toDate?.() || new Date(data.timestamp),
+            };
+          });
+          setMessages(loaded);
+          setIsLoadingMessages(false);
+        },
+        (error) => {
+          console.error('Error in messages snapshot listener:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to load messages.',
+          });
+          setIsLoadingMessages(false);
+        }
+      );
 
-    return () => unsubscribe();
-  }, [chatId, getCurrentUserId]);
+      return () => unsubscribe();
+    } catch (error) {
+      console.error('Error setting up message listener:', error);
+      setIsLoadingMessages(false);
+    }
+  }, [chatId, toast]);
 
+  // Send message with error handling and loading state
   const handleSendMessage = async (text: string) => {
     const uid = getCurrentUserId();
     if (!text.trim() || !chatId || !uid) return;
 
-    const message: Omit<IMessage, 'id'> = {
-      senderId: uid,
-      content: text.trim(),
-      timestamp: new Date(),
-      isRead: false,
-    };
+    setIsSending(true);
 
-    await addDoc(collection(chatDatabase, 'chats', chatId, 'messages'), message);
+    try {
+      const message: Omit<IMessage, 'id'> = {
+        senderId: uid,
+        content: text.trim(),
+        timestamp: serverTimestamp() as any,
+        isRead: false,
+      };
+
+      await addDoc(collection(chatDatabase, 'chats', chatId, 'messages'), message);
+
+      // Update last message in chat document
+      const chatRef = doc(chatDatabase, 'chats', chatId);
+      await updateDoc(chatRef, {
+        lastMessage: text.trim(),
+        lastMessageAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error sending message:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Send',
+        description: 'Your message could not be sent. Please try again.',
+      });
+    } finally {
+      setIsSending(false);
+    }
   };
 
   if (isLoading) {
-    return <div className="h-full flex items-center justify-center">Loading...</div>;
+    return (
+      <div className="h-full flex items-center justify-center">
+        <div className="flex flex-col items-center gap-2">
+          <ClipLoader size={32} />
+          <p className="text-muted-foreground">Loading chats...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -521,7 +254,9 @@ const MessagePage = () => {
         chats={chats}
         activeChat={activeChat}
         isOpen={isSidebarOpen}
-        onChatSelect={(chat) => window.location.href = `/message?chatId=${chat.id}`}
+        onChatSelect={(chat) => {
+          window.location.href = `/message?chatId=${chat.id}`;
+        }}
       />
 
       {activeChat ? (
@@ -531,14 +266,30 @@ const MessagePage = () => {
             isSidebarOpen={isSidebarOpen}
             onToggleSidebar={toggleSidebar}
           />
-          <ChatMessages messages={messages} activeChat={activeChat} />
-          <ChatInput onSendMessage={handleSendMessage} />
+          
+          {isLoadingMessages ? (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="flex flex-col items-center gap-2">
+                <ClipLoader size={24} />
+                <p className="text-muted-foreground text-sm">Loading messages...</p>
+              </div>
+            </div>
+          ) : (
+            <ChatMessages messages={messages} activeChat={activeChat} />
+          )}
+          
+          <ChatInput 
+            onSendMessage={handleSendMessage} 
+            isDisabled={isSending || isLoadingMessages}
+          />
         </div>
       ) : (
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-xl font-medium">No conversation selected</h2>
-            <p className="text-muted-foreground mt-2">Please go back and select a match.</p>
+            <p className="text-muted-foreground mt-2">
+              Select a chat from the sidebar to start messaging.
+            </p>
           </div>
         </div>
       )}
