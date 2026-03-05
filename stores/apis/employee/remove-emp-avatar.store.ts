@@ -21,24 +21,25 @@ export const useRemoveEmpAvatarStore = create<TRemoveEmpAvatarStoreState>(
       set({ loading: true, error: null });
       try {
         const response = await axios.post<TRemoveEmpAvatarResponse>(
-          API_REMOVE_EMP_AVATAR_URL(employeeID)
+          API_REMOVE_EMP_AVATAR_URL(employeeID),
         );
         set({ loading: false, error: null, message: response.data.message });
       } catch (error) {
         if (axios.isAxiosError(error)) {
           const errorMessage =
             error.response?.data?.message instanceof Array
-              ? error.response.data.message.joi(", ")
-              : error.request.data.message || error.message;
+              ? error.response.data.message.join(", ")
+              : error.response?.data?.message || error.message;
 
-          set({ loading: true, error: errorMessage });
+          set({ loading: false, error: errorMessage, message: errorMessage });
         } else {
           set({
             loading: false,
-            error: "An error occurred while removing employee's avatar",
+            error: "An error occurred while removing employee's avatar.",
+            message: "An error occurred while removing employee's avatar.",
           });
         }
       }
     },
-  })
+  }),
 );
