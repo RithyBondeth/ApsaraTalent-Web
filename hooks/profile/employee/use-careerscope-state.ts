@@ -11,7 +11,8 @@ export function useCareerScopesState(
   const [deleteCareerScopeIds, setDeleteCareerScopeIds] = useState<string[]>(
     [],
   );
-  const [openCareerScopePopOver, setOpenCareerScopePopOver] = useState(false);
+  const [openCareerScopePopOver, setOpenCareerScopePopOver] =
+    useState<boolean>(false);
 
   return {
     careerScopeInput,
