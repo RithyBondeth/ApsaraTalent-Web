@@ -1,5 +1,9 @@
-import { FacebookIcon, GithubIcon, GoogleIcon, LinkedInIcon } from "@/utils/constants/asset.constant";
-
+import {
+  FacebookIcon,
+  GithubIcon,
+  GoogleIcon,
+  LinkedInIcon,
+} from "@/utils/constants/asset.constant";
 
 export const genderConstant = [
   { id: 1, label: "Male", value: "male" },
