@@ -13,4 +13,5 @@ export interface INotificationMatchCardProps {
     avatar: string;
   };
   onMarkRead?: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
